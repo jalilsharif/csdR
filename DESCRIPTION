@@ -1,7 +1,7 @@
 Package: csdR
 Title: Differential gene co-expression
-Version: 1.13.4
-Date: 07-11-2024
+Version: 1.14.0
+Date: 23-12-2026
 Authors@R: 
     person(given = "Jakob Peder",
    family = "Pettersen",
@@ -9,16 +9,20 @@ Authors@R:
    email = "jakobpeder.pettersen@gmail.com",
    comment = c(ORCID = "0000-0002-3485-1634")
    )
-Description: This package contains functionality to run differential gene co-expression across two different conditions.
-    The algorithm is inspired by Voigt et al. 2017 and finds Conserved, Specific and Differentiated genes (hence the name CSD). 
-    This package include efficient and variance calculation by bootstrapping and Welford's algorithm.
+Description: Differential co-expression analysis of gene pairs across two conditions.
+    The package implements the CSD ranking scores of Voigt et al. 2017
+    (Conserved, Specific, Differentiated) with bootstrap variances, and adds
+    observed correlations, Fisher z-tests of equal correlation with
+    Benjamini-Hochberg FDR, optional covariate residualization, and
+    effect-size labels for gene pairs.
 Depends: R (>= 4.1.0)
 Imports: 
     WGCNA,
     glue,
     RhpcBLASctl,
     matrixStats,
-    Rcpp
+    Rcpp,
+    stats
 License: GPL-3
 Encoding: UTF-8
 NeedsCompilation: yes

@@ -12,6 +12,11 @@ analysis by the CSD algorithm presented by Voigt et al. 2017.
 The main function of the
 package is \code{\link{run_csd}} which compares gene expression for two
 conditions and returns values for C, S and D for each gene pair.
+In addition to the C/S/D ranking scores, \code{\link{run_csd}} reports
+observed correlations and a Fisher test of equal correlation with BH FDR.
+Use \code{\link{classify_csd_pairs}} to label gene pairs with effect-size
+thresholds. Optional residualization, alternative correlations, and
+pair-level permutation FDR are also available.
 Also, the underlying
 function \code{\link{run_cor_bootstrap}} is provided
 for doing correlation analysis
