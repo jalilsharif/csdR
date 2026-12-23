@@ -2,25 +2,30 @@
 % Please edit documentation in R/annotate.R
 \name{annotate_csd}
 \alias{annotate_csd}
-\title{Annotate CSD results with edge labels}
+\title{Annotate CSD results with differential co-expression labels}
 \usage{
-annotate_csd(csd_df, condition_names = c("condition_1", "condition_2"))
+annotate_csd(
+  csd_df,
+  condition_names = c("condition_1", "condition_2"),
+  fdr = 0.05,
+  min_abs_rho = 0.3,
+  weak_abs_rho = 0.2
+)
 }
 \arguments{
-\item{csd_df}{A \code{data.frame} as returned by \code{\link{run_csd}}.}
+\item{csd_df}{Result of \code{\link{run_csd}}.}
 
-\item{condition_names}{Character vector of length 2 giving display names for
-condition 1 and condition 2 (defaults to \code{c("condition_1", "condition_2")}).}
-}
-\value{
-The input frame with two extra columns: \describe{
-\item{label}{Character, one of \code{"C"}, \code{"S"}, \code{"D"}}
-\item{stronger_in}{For S edges, the condition with larger \eqn{|\rho|};
-\code{NA} otherwise.}
-}
+\item{condition_names}{Names for condition 1 and condition 2.}
+
+\item{fdr}{FDR cutoff for calling a correlation difference.}
+
+\item{min_abs_rho}{Minimum absolute correlation for a "strong" edge.}
+
+\item{weak_abs_rho}{Maximum absolute correlation for the weak side of an S
+edge.}
 }
 \description{
-Assigns each gene pair a primary label based on which of the
-C / S / D scores is largest, and for S-edges reports which condition has
-the stronger absolute co-expression.
+Wrapper around \code{\link{classify_csd_pairs}}. Labels are
+based on observed correlations, effect-size thresholds, and Fisher FDR,
+not on whichever C/S/D ranking score happens to be largest.
 }

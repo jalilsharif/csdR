@@ -2,34 +2,35 @@
 % Please edit documentation in R/preprocess.R
 \name{shrink_correlation}
 \alias{shrink_correlation}
-\title{Shrink a correlation matrix toward the identity}
+\title{Schäfer-Strimmer shrinkage of a correlation matrix}
 \usage{
-shrink_correlation(rho, var_rho = NULL, intensity = NULL)
+shrink_correlation(x = NULL, rho = NULL, intensity = NULL)
 }
 \arguments{
-\item{rho}{Numeric square correlation matrix (mean correlations).}
+\item{x}{Numeric matrix, samples in rows and genes in columns. Provide this
+to estimate the intensity from the observations.}
 
-\item{var_rho}{Optional numeric matrix of variances of the correlations
-(e.g. from bootstrapping). Used to estimate the shrinkage intensity.}
+\item{rho}{Optional precomputed correlation matrix. Used only when
+\code{intensity} is supplied.}
 
-\item{intensity}{Optional scalar in \eqn{[0, 1]}. If supplied, this intensity
-is used directly instead of estimating it.}
+\item{intensity}{Optional fixed intensity in \eqn{[0, 1]}. If \code{NULL}
+and \code{x} is given, the Schäfer-Strimmer intensity is estimated from
+\code{x}.}
 }
 \value{
-A list with \describe{
-\item{rho}{Shrunk correlation matrix}
-\item{intensity}{The shrinkage intensity that was applied}
-}
+A list with \code{rho}, \code{intensity}, and, when estimated from
+data, \code{var}.
 }
 \description{
-Applies Schäfer–Strimmer style shrinkage of off-diagonal
-correlations toward zero. If \code{intensity} is \code{NULL}, the intensity
-is estimated from the bootstrap variances when provided, otherwise a
-conservative default based on the magnitude of off-diagonal entries is used.
+Shrinks off-diagonal correlations toward zero (identity target)
+using the Schäfer-Strimmer (2005) intensity estimated from the data.
+This is an estimator for the within-condition correlation matrix. It is not
+used as a substitute for a differential-correlation test.
 }
 \examples{
-rho <- matrix(c(1, 0.8, 0.8, 1), 2, 2)
-shrink_correlation(rho, intensity = 0.2)
+set.seed(1)
+x <- matrix(rnorm(80), 20, 4)
+shrink_correlation(x)
 }
 \references{
 Schäfer J. and Strimmer K. (2005). A shrinkage approach to

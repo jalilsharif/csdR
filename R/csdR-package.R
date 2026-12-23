@@ -8,11 +8,11 @@
 #' The main function of the
 #' package is \code{\link{run_csd}} which compares gene expression for two
 #' conditions and returns values for C, S and D for each gene pair.
-#' Optional improvements include correlation method choice
-#' (\code{spearman}/\code{pearson}/\code{bicor}), confounder
-#' residualization, correlation shrinkage, approximate FDR columns,
-#' \code{\link{annotate_csd}} / \code{\link{select_top_csd}} for labeling
-#' gene pairs, and \code{\link{csd_permutation_fdr}} for empirical FDR.
+#' In addition to the C/S/D ranking scores, \code{\link{run_csd}} reports
+#' observed correlations and a Fisher test of equal correlation with BH FDR.
+#' Use \code{\link{classify_csd_pairs}} to label gene pairs with effect-size
+#' thresholds. Optional residualization, alternative correlations, and
+#' pair-level permutation FDR are also available.
 #' Also, the underlying
 #' function \code{\link{run_cor_bootstrap}} is provided
 #' for doing correlation analysis

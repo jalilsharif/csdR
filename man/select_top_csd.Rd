@@ -2,28 +2,37 @@
 % Please edit documentation in R/annotate.R
 \name{select_top_csd}
 \alias{select_top_csd}
-\title{Select top-scoring C, S and D gene pairs}
+\title{Select classified C, S and D gene pairs}
 \usage{
 select_top_csd(
   csd_df,
-  n_pairs = 100L,
+  n_pairs = NULL,
+  fdr = 0.05,
+  min_abs_rho = 0.3,
+  weak_abs_rho = 0.2,
   condition_names = c("condition_1", "condition_2")
 )
 }
 \arguments{
-\item{csd_df}{A \code{data.frame} as returned by \code{\link{run_csd}}.}
+\item{csd_df}{Result of \code{\link{run_csd}}.}
 
-\item{n_pairs}{Integer, number of top pairs to keep for each of C, S and D.}
+\item{n_pairs}{Maximum pairs to keep per class. \code{NULL} keeps all
+classified pairs.}
 
-\item{condition_names}{Passed through for S-edge \code{stronger_in} labels.}
+\item{fdr}{FDR cutoff for calling a correlation difference.}
+
+\item{min_abs_rho}{Minimum absolute correlation for a "strong" edge.}
+
+\item{weak_abs_rho}{Maximum absolute correlation for the weak side of an S
+edge.}
+
+\item{condition_names}{Names for condition 1 and condition 2.}
 }
 \value{
-A \code{data.frame} containing the union of top C/S/D pairs with a
-\code{label} column indicating which list they were selected from. If a pair
-appears in more than one top list, the label corresponding to its highest
-score among those lists is kept.
+A \code{data.frame} of classified pairs.
 }
 \description{
-Convenience wrapper around \code{\link{partial_argsort}} that
-returns the top pairs for each score with an explicit \code{label} column.
+Classifies pairs with \code{\link{classify_csd_pairs}} and
+returns those labeled C, S, or D. Optionally keeps at most \code{n_pairs}
+from each class, ranked by the corresponding original C/S/D score.
 }

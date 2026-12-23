@@ -1,99 +1,99 @@
-#' @title Condition-label permutation FDR for CSD scores
-#' @description Estimates empirical FDR for S- and D-scores (and optionally
-#' C-scores) by pooling samples from both conditions, randomly re-assigning
-#' condition labels while preserving group sizes, and recomputing CSD on each
-#' permutation. This is computationally expensive; use a modest
-#' \code{n_perm} and/or fewer bootstrap iterations for the null runs.
+#' @title Permutation FDR for differential correlation
+#' @description Estimates empirical p-values for \eqn{H_0: \rho_1 = \rho_2} by
+#' pooling samples, permuting condition labels, and recomputing the Fisher
+#' z statistic. Each pair's p-value uses that pair's own permutation null,
+#' then Benjamini-Hochberg FDR is applied.
 #'
-#' For a cheap approximate FDR already attached to \code{\link{run_csd}}
-#' results, see the \code{sFDR}/\code{dFDR} columns (normal-tail BH on the
-#' C/S/D z-like scores). Those are anti-conservative when pairs are dependent;
-#' this permutation procedure is more trustworthy when affordable.
-#' @param x_1,x_2 Expression matrices (samples x genes), same conventions as
-#' \code{\link{run_csd}}.
-#' @param observed Optional pre-computed \code{run_csd} result on the true
-#' labels. Computed if \code{NULL}.
-#' @param n_perm Integer number of label permutations.
-#' @param n_it Bootstrap iterations used for the observed result (if computed
-#' here) and for each permutation.
-#' @param n_it_perm Bootstrap iterations for permutations. Defaults to
-#' \code{max(2L, n_it %/% 5)} for speed.
-#' @param scores Character vector subset of \code{c("sVal","dVal","cVal")}
-#' for which FDR is estimated.
-#' @param ... Further arguments passed to \code{\link{run_csd}}
-#' (e.g. \code{method}, \code{shrink}, \code{nThreads}).
-#' @return The \code{observed} CSD \code{data.frame} with extra columns
-#' \code{sPermFDR}, \code{dPermFDR}, and/or \code{cPermFDR}.
+#' This is slower than the analytic Fisher FDR already returned by
+#' \code{\link{run_csd}}, and is intended for modest numbers of genes.
+#' @param x_1,x_2 Expression matrices (samples x genes).
+#' @param observed Optional \code{run_csd} result. Recomputed if \code{NULL}.
+#' @param n_perm Number of label permutations.
+#' @param method,covariates_1,covariates_2,nThreads Passed through to the
+#' correlation calculation.
+#' @param max_pairs Refuse to run when the number of gene pairs exceeds this
+#' limit, unless raised by the user.
+#' @param verbose Print progress.
+#' @return \code{observed} with added columns \code{pPerm} and \code{fdrPerm}.
 #' @examples
 #' set.seed(1)
-#' n <- 30; p <- 4
-#' x1 <- matrix(rnorm(n * p), n, p, dimnames = list(NULL, paste0("g", 1:p)))
-#' x2 <- matrix(rnorm(n * p), n, p, dimnames = list(NULL, paste0("g", 1:p)))
-#' # few perms / bootstraps for a fast example only
-#' csd_permutation_fdr(x1, x2, n_perm = 5L, n_it = 5L, nThreads = 1L,
-#'                     verbose = FALSE)
+#' x1 <- matrix(rnorm(60), 15, 3, dimnames = list(NULL, paste0("g", 1:3)))
+#' x2 <- matrix(rnorm(45), 15, 3, dimnames = list(NULL, paste0("g", 1:3)))
+#' csd_permutation_fdr(x1, x2, n_perm = 9L, verbose = FALSE)
 #' @export
 csd_permutation_fdr <- function(x_1, x_2, observed = NULL,
-                                n_perm = 50L, n_it = 20L,
-                                n_it_perm = NULL,
-                                scores = c("sVal", "dVal"),
-                                ...) {
-    scores <- match.arg(scores, choices = c("sVal", "dVal", "cVal"),
-                        several.ok = TRUE)
-    if (is.null(n_it_perm)) {
-        n_it_perm <- max(2L, as.integer(n_it %/% 5L))
-    }
+                                n_perm = 100L,
+                                method = c("spearman", "pearson", "bicor"),
+                                covariates_1 = NULL,
+                                covariates_2 = NULL,
+                                nThreads = 1L,
+                                max_pairs = 2e6,
+                                verbose = TRUE) {
+    method <- match.arg(method)
     validated <- validate_csd_input(x_1, x_2)
     x_1 <- validated$x_1
     x_2 <- validated$x_2
     genes <- validated$genes_to_analyze
-    n1 <- nrow(x_1)
-    n2 <- nrow(x_2)
-
-    dots <- list(...)
-    dots$verbose <- isTRUE(dots$verbose)
-
-    if (is.null(observed)) {
-        observed <- do.call(run_csd, c(
-            list(x_1 = x_1, x_2 = x_2, n_it = n_it), dots
+    n_pairs <- length(genes) * (length(genes) - 1L) / 2L
+    if (n_pairs > max_pairs) {
+        stop(glue::glue(
+            "Permutation FDR refused: {n_pairs} pairs exceeds max_pairs={max_pairs}. ",
+            "Use the analytic fdrDiff from run_csd(), or raise max_pairs."
         ))
     }
+    if (!is.null(covariates_1)) {
+        x_1 <- residualize_expression(x_1, covariates_1)
+    }
+    if (!is.null(covariates_2)) {
+        x_2 <- residualize_expression(x_2, covariates_2)
+    }
+    if (is.null(observed)) {
+        dummy <- data.frame(
+            Gene1 = character(n_pairs),
+            Gene2 = character(n_pairs),
+            stringsAsFactors = FALSE
+        )
+        observed <- add_differential_inference(
+            dummy, x_1, x_2, method = method, nThreads = nThreads
+        )
+        # Fill gene names in the same pair order as run_csd()
+        k <- 1L
+        for (i in 2:length(genes)) {
+            for (j in seq_len(i - 1L)) {
+                observed$Gene1[k] <- genes[[j]]
+                observed$Gene2[k] <- genes[[i]]
+                k <- k + 1L
+            }
+        }
+    }
+    if (!all(c("zDiff", "rhoObs1") %in% names(observed))) {
+        stop("observed must be a run_csd() result with Fisher columns")
+    }
 
+    n1 <- nrow(x_1)
+    n2 <- nrow(x_2)
     pooled <- rbind(x_1, x_2)
-    null_max <- matrix(0, nrow = n_perm, ncol = length(scores),
-                       dimnames = list(NULL, scores))
+    obs_stat <- abs(observed$zDiff)
+    exceed <- integer(n_pairs)
 
     for (b in seq_len(n_perm)) {
+        if (verbose && (b == 1L || b %% 10L == 0L || b == n_perm)) {
+            log_progress(glue::glue("Permutation {b} of {n_perm}..."))
+        }
         idx <- sample.int(n1 + n2)
         p1 <- pooled[idx[seq_len(n1)], , drop = FALSE]
         p2 <- pooled[idx[n1 + seq_len(n2)], , drop = FALSE]
         colnames(p1) <- genes
         colnames(p2) <- genes
-        null_res <- do.call(run_csd, c(
-            list(x_1 = p1, x_2 = p2, n_it = n_it_perm), dots
-        ))
-        for (sc in scores) {
-            null_max[b, sc] <- max(null_res[[sc]], na.rm = TRUE)
-        }
+        inf <- add_differential_inference(
+            data.frame(Gene1 = observed$Gene1, Gene2 = observed$Gene2),
+            p1, p2, method = method, nThreads = nThreads
+        )
+        exceed <- exceed + as.integer(abs(inf$zDiff) >= obs_stat)
     }
 
-    # Empirical FDR via comparison to the permutation null maximum
-    # (family-wise style) and a per-pair BH on empirical p-values.
-    for (sc in scores) {
-        obs <- observed[[sc]]
-        # p = (1 + #perms with max_null >= obs_i) / (n_perm + 1)
-        emp_p <- vapply(obs, function(v) {
-            (1 + sum(null_max[, sc] >= v)) / (n_perm + 1)
-        }, numeric(1))
-        fdr <- stats::p.adjust(emp_p, method = "BH")
-        p_col <- switch(sc, sVal = "sPermP", dVal = "dPermP", cVal = "cPermP")
-        fdr_col <- switch(sc, sVal = "sPermFDR", dVal = "dPermFDR", cVal = "cPermFDR")
-        observed[[p_col]] <- emp_p
-        observed[[fdr_col]] <- fdr
-    }
-    attr(observed, "permutation") <- list(
-        n_perm = n_perm, n_it_perm = n_it_perm,
-        null_max = null_max, scores = scores
-    )
+    observed$pPerm <- (1 + exceed) / (n_perm + 1)
+    observed$fdrPerm <- stats::p.adjust(observed$pPerm, method = "BH")
+    attr(observed, "permutation") <- list(n_perm = n_perm, method = method)
     observed
 }

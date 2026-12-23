@@ -1,15 +1,20 @@
 # csdR 1.14.0
 
-Statistical robustness extensions to the CSD pipeline:
+Inference and labeling changes:
 
-* `run_csd()` / `run_cor_bootstrap()` gain `method` (`spearman`, `pearson`, `bicor`),
-  optional Schäfer–Strimmer correlation `shrink`, and optional confounder
-  residualization via `covariates_1` / `covariates_2` (or `covariates`).
-* Approximate normal-tail BH FDR columns (`cFDR`, `sFDR`, `dFDR`) are attached to
-  CSD results; `csd_permutation_fdr()` provides empirical condition-label
-  permutation FDR when affordable.
-* New helpers: `residualize_expression()`, `shrink_correlation()`,
-  `annotate_csd()`, and `select_top_csd()` for labeling S/D gene pairs by name.
+* `run_csd()` now reports observed correlations and a Fisher z-test of
+  equal correlation (`zDiff`, `pDiff`, `fdrDiff`) for each gene pair.
+  Spearman tests use the Bonett-Wright variance.
+* `classify_csd_pairs()` / `annotate_csd()` assign C/S/D labels only when
+  effect-size thresholds and the differential-correlation FDR support them.
+  Pairs that meet neither pattern are labeled `none` or `changed`.
+* Optional `covariates_1` / `covariates_2` residualize confounders before
+  correlation. `method` may be `spearman`, `pearson`, or `bicor`.
+* `csd_permutation_fdr()` now returns pair-level permutation p-values and
+  BH FDR for the Fisher statistic.
+* `shrink_correlation()` estimates a Schäfer-Strimmer intensity from the
+  data. Shrinkage is kept separate from the differential-correlation test.
+* `run_csd()` warns when `n_it < 100`.
 
 # csdR 1.5.1
 

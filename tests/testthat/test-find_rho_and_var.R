@@ -49,13 +49,17 @@ test_that("Overall CSD algorithm works with a small dataset", {
     expect_equal(res$cVal, expected_c, tolerance = 0.05)
     expect_equal(res$sVal, expected_s, tolerance = 0.05)
     expect_equal(res$dVal, expected_d, tolerance = 0.05)
-    expect_true(all(c("cFDR", "sFDR", "dFDR") %in% names(res)))
+    expect_true(all(c("rhoObs1", "rhoObs2", "zDiff", "pDiff", "fdrDiff") %in% names(res)))
+    expect_false(any(c("cFDR", "sFDR", "dFDR") %in% names(res)))
 })
 
 test_that("Overall CSD algorithm gives a reasonable result for more realistic data", {
     data("normal_expression")
     data("sick_expression")
-    csd_res <- run_csd(x_1 = normal_expression, x_2 = sick_expression, n_it = 20, nThreads = 2, verbose = FALSE)
+    expect_warning(
+        csd_res <- run_csd(x_1 = normal_expression, x_2 = sick_expression, n_it = 20, nThreads = 2, verbose = FALSE),
+        "n_it < 100"
+    )
     expect_equal(object = nrow(csd_res), as.integer(1000 * 999 / 2))
 })
 
@@ -63,28 +67,33 @@ test_that("Missing values results in errors", {
     data("normal_expression")
     data("sick_expression")
     normal_expression[20L, 30L] <- NA
-    expect_error(run_csd(x_1 = normal_expression, x_2 = sick_expression,
-                         n_it = 20, nThreads = 2, verbose = FALSE), regexp =  "missing values")
+    expect_error(
+        suppressWarnings(run_csd(x_1 = normal_expression, x_2 = sick_expression,
+                         n_it = 20, nThreads = 2, verbose = FALSE)),
+        regexp =  "missing values"
+    )
 })
 
 test_that("pearson and bicor methods run", {
     set.seed(2)
     x1 <- matrix(rnorm(80), 20, 4, dimnames = list(NULL, paste0("g", 1:4)))
     x2 <- matrix(rnorm(60), 15, 4, dimnames = list(NULL, paste0("g", 1:4)))
-    pear <- run_csd(x1, x2, n_it = 10L, method = "pearson", verbose = FALSE)
-    bic <- run_csd(x1, x2, n_it = 10L, method = "bicor", verbose = FALSE)
+    pear <- suppressWarnings(run_csd(x1, x2, n_it = 10L, method = "pearson", verbose = FALSE))
+    bic <- suppressWarnings(run_csd(x1, x2, n_it = 10L, method = "bicor", verbose = FALSE))
     expect_equal(nrow(pear), 6L)
     expect_equal(nrow(bic), 6L)
     expect_equal(attr(pear, "method"), "pearson")
     expect_equal(attr(bic, "method"), "bicor")
 })
 
-test_that("shrinkage reduces off-diagonal magnitudes", {
-    rho <- matrix(c(1, 0.9, 0.9, 1), 2, 2)
-    shrunk <- shrink_correlation(rho, intensity = 0.5)
-    expect_equal(shrunk$intensity, 0.5)
-    expect_equal(shrunk$rho[1, 2], 0.45)
-    expect_equal(diag(shrunk$rho), c(1, 1))
+test_that("Schäfer-Strimmer shrinkage estimates intensity from data", {
+    set.seed(8)
+    x <- matrix(rnorm(200), 40, 5)
+    shrunk <- shrink_correlation(x)
+    expect_true(shrunk$intensity >= 0 && shrunk$intensity <= 1)
+    expect_equal(diag(shrunk$rho), rep(1, 5))
+    expect_true(mean(abs(shrunk$rho[upper.tri(shrunk$rho)])) <=
+                    mean(abs(stats::cor(x)[upper.tri(diag(5))])) + 1e-8)
 })
 
 test_that("residualize_expression removes linear covariate effects", {
@@ -98,26 +107,37 @@ test_that("residualize_expression removes linear covariate effects", {
     expect_equal(unname(coef(fit)[["batch"]]), 0, tolerance = 1e-8)
 })
 
-test_that("annotate_csd and select_top_csd label gene names", {
+test_that("Fisher test flags a planted differential correlation", {
+    set.seed(9)
+    n <- 50
+    g1 <- rnorm(n)
+    x1 <- cbind(geneA = g1, geneB = g1 + rnorm(n, sd = 0.15), geneC = rnorm(n))
+    x2 <- cbind(geneA = rnorm(n), geneB = rnorm(n), geneC = rnorm(n))
+    res <- suppressWarnings(run_csd(x1, x2, n_it = 20L, verbose = FALSE))
+    pair <- res$Gene1 == "geneA" & res$Gene2 == "geneB"
+    expect_true(res$fdrDiff[pair] < 0.05)
+    classified <- classify_csd_pairs(res, condition_names = c("case", "control"))
+    expect_equal(classified$label[pair], "S")
+    expect_equal(classified$stronger_in[pair], "case")
+})
+
+test_that("classify_csd_pairs does not force every pair into C/S/D", {
     set.seed(4)
     x1 <- matrix(rnorm(100), 20, 5, dimnames = list(NULL, paste0("gene", 1:5)))
     x2 <- matrix(rnorm(100), 20, 5, dimnames = list(NULL, paste0("gene", 1:5)))
-    # Induce an S-like pair: correlated only in x1
-    x1[, 1] <- x1[, 2] + rnorm(20, sd = 0.1)
-    res <- run_csd(x1, x2, n_it = 30L, verbose = FALSE)
+    res <- suppressWarnings(run_csd(x1, x2, n_it = 20L, verbose = FALSE))
     ann <- annotate_csd(res, condition_names = c("ctrl", "case"))
-    expect_true(all(ann$label %in% c("C", "S", "D")))
-    expect_true(all(ann$Gene1 %in% colnames(x1)))
+    expect_true(all(ann$label %in% c("C", "S", "D", "changed", "none")))
+    expect_true(any(ann$label == "none"))
     top <- select_top_csd(res, n_pairs = 2L, condition_names = c("ctrl", "case"))
-    expect_true(all(top$label %in% c("C", "S", "D")))
-    expect_true(nrow(top) <= 6L)
+    expect_true(all(top$label %in% c("C", "S", "D") | nrow(top) == 0L))
 })
 
-test_that("csd_permutation_fdr adds permutation FDR columns", {
+test_that("csd_permutation_fdr adds pair-level permutation FDR", {
     set.seed(5)
     x1 <- matrix(rnorm(45), 15, 3, dimnames = list(NULL, paste0("g", 1:3)))
     x2 <- matrix(rnorm(30), 10, 3, dimnames = list(NULL, paste0("g", 1:3)))
-    out <- csd_permutation_fdr(x1, x2, n_perm = 4L, n_it = 4L, n_it_perm = 2L,
-                               verbose = FALSE, nThreads = 1L)
-    expect_true(all(c("sPermFDR", "dPermFDR", "sPermP", "dPermP") %in% names(out)))
+    out <- csd_permutation_fdr(x1, x2, n_perm = 9L, verbose = FALSE, nThreads = 1L)
+    expect_true(all(c("pPerm", "fdrPerm") %in% names(out)))
+    expect_true(all(out$pPerm > 0 & out$pPerm <= 1))
 })

@@ -11,55 +11,38 @@ run_cor_bootstrap(
   verbose = TRUE,
   iterations_gap = 1L,
   method = c("spearman", "pearson", "bicor"),
-  shrink = FALSE,
   covariates = NULL
 )
 }
 \arguments{
-\item{x}{Numeric matrix, the gene expression matrix to analyse.
-Genes are in columns, samples are in rows.}
+\item{x}{Numeric matrix, genes in columns, samples in rows.}
 
-\item{n_it}{Integer, number of bootstrap iterations}
+\item{n_it}{Integer, number of bootstrap iterations.}
 
-\item{nThreads}{Integer, number of threads to use for computations}
+\item{nThreads}{Integer, number of threads.}
 
-\item{verbose}{Logical, should progress be printed?}
+\item{verbose}{Logical, print progress.}
 
-\item{iterations_gap}{If output is verbose - Number of iterations between
-each status message
-(Default=1 - Displayed only if \code{verbose=TRUE})}
+\item{iterations_gap}{Progress message interval when \code{verbose=TRUE}.}
 
 \item{method}{Correlation method: \code{"spearman"} (default),
-\code{"pearson"}, or \code{"bicor"} (biweight midcorrelation).}
+\code{"pearson"}, or \code{"bicor"}.}
 
-\item{shrink}{Logical or numeric. If \code{TRUE}, apply Schäfer–Strimmer
-shrinkage of the mean correlation matrix toward the identity using the
-bootstrap variances. If a number in \eqn{[0,1]}, that intensity is used.
-If \code{FALSE} (default), no shrinkage is applied.}
-
-\item{covariates}{Optional sample-level covariates to residualize out
-before correlation (see \code{\link{residualize_expression}}).}
+\item{covariates}{Optional sample-level covariates residualized out before
+correlation; see \code{\link{residualize_expression}}.}
 }
 \value{
-A list with fields \describe{
-\item{rho}{Numeric matrix containing the bootstrapped
- mean of the correlation between each column}
-\item{var}{Numeric matrix containing the bootstrapped
- variance of the correlation between each column}
-\item{shrink_intensity}{The shrinkage intensity applied (0 if none)}
-}
+A list with \code{rho} (bootstrap mean correlations) and
+\code{var} (bootstrap variances).
 }
 \description{
-This function provides the more low-level functionality
-of bootstrapping correlations of the columns within a dataset.
-Only use this function if you want
-a low-level interface, else \code{\link{run_csd}}
-provides a more streamlined approach if you want to do a CSD analysis.
+Low-level bootstrap of pairwise correlations within one
+condition. Prefer \code{\link{run_csd}} for a two-condition analysis.
 }
 \examples{
 data("normal_expression")
 cor_res <- run_cor_bootstrap(
-    x = normal_expression,
-    n_it = 100, nThreads = 2L
+    x = normal_expression[, 1:20],
+    n_it = 20, nThreads = 1L, verbose = FALSE
 )
 }

@@ -2,53 +2,45 @@
 % Please edit documentation in R/permutation_fdr.R
 \name{csd_permutation_fdr}
 \alias{csd_permutation_fdr}
-\title{Condition-label permutation FDR for CSD scores}
+\title{Permutation FDR for differential correlation}
 \usage{
 csd_permutation_fdr(
   x_1,
   x_2,
   observed = NULL,
-  n_perm = 50L,
-  n_it = 20L,
-  n_it_perm = NULL,
-  scores = c("sVal", "dVal"),
-  ...
+  n_perm = 100L,
+  method = c("spearman", "pearson", "bicor"),
+  covariates_1 = NULL,
+  covariates_2 = NULL,
+  nThreads = 1L,
+  max_pairs = 2e+06,
+  verbose = TRUE
 )
 }
 \arguments{
-\item{x_1, x_2}{Expression matrices (samples x genes), same conventions as
-\code{\link{run_csd}}.}
+\item{x_1, x_2}{Expression matrices (samples x genes).}
 
-\item{observed}{Optional pre-computed \code{run_csd} result on the true
-labels. Computed if \code{NULL}.}
+\item{observed}{Optional \code{run_csd} result. Recomputed if \code{NULL}.}
 
-\item{n_perm}{Integer number of label permutations.}
+\item{n_perm}{Number of label permutations.}
 
-\item{n_it}{Bootstrap iterations used for the observed result (if computed
-here) and for each permutation.}
+\item{method, covariates_1, covariates_2, nThreads}{Passed through to the
+correlation calculation.}
 
-\item{n_it_perm}{Bootstrap iterations for permutations. Defaults to
-\code{max(2L, n_it \%/\% 5)} for speed.}
+\item{max_pairs}{Refuse to run when the number of gene pairs exceeds this
+limit, unless raised by the user.}
 
-\item{scores}{Character vector subset of \code{c("sVal","dVal","cVal")}
-for which FDR is estimated.}
-
-\item{...}{Further arguments passed to \code{\link{run_csd}}
-(e.g. \code{method}, \code{shrink}, \code{nThreads}).}
+\item{verbose}{Print progress.}
 }
 \value{
-The \code{observed} CSD \code{data.frame} with extra columns
-\code{sPermFDR}, \code{dPermFDR}, and/or \code{cPermFDR}.
+\code{observed} with added columns \code{pPerm} and \code{fdrPerm}.
 }
 \description{
-Estimates empirical FDR for S- and D-scores (and optionally
-C-scores) by pooling samples from both conditions, randomly re-assigning
-condition labels while preserving group sizes, and recomputing CSD on each
-permutation. This is computationally expensive; use a modest
-\code{n_perm} and/or fewer bootstrap iterations for the null runs.
+Estimates empirical p-values for \eqn{H_0: \rho_1 = \rho_2} by
+pooling samples, permuting condition labels, and recomputing the Fisher
+z statistic. Each pair's p-value uses that pair's own permutation null,
+then Benjamini-Hochberg FDR is applied.
 
-For a cheap approximate FDR already attached to \code{\link{run_csd}}
-results, see the \code{sFDR}/\code{dFDR} columns (normal-tail BH on the
-C/S/D z-like scores). Those are anti-conservative when pairs are dependent;
-this permutation procedure is more trustworthy when affordable.
+This is slower than the analytic Fisher FDR already returned by
+\code{\link{run_csd}}, and is intended for modest numbers of genes.
 }

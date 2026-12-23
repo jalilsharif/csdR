@@ -12,107 +12,65 @@ run_csd(
   verbose = TRUE,
   iterations_gap = 1L,
   method = c("spearman", "pearson", "bicor"),
-  shrink = FALSE,
   covariates_1 = NULL,
   covariates_2 = NULL
 )
 }
 \arguments{
-\item{x_1}{Numeric matrix, the gene expression matrix for
-the first condition.
-Genes are in columns, samples are in rows.
-The columns must be named with the name of the genes.
-Missing values are not allowed.}
+\item{x_1}{Numeric matrix, samples in rows, genes in columns, with gene
+names as column names. Missing values are not allowed.}
 
-\item{x_2}{Numeric matrix, the gene expression matrix for
-the second condition.}
+\item{x_2}{Numeric matrix for the second condition.}
 
-\item{n_it}{Integer, number of bootstrap iterations}
+\item{n_it}{Integer, number of bootstrap iterations. The original csdR
+paper used 1000 iterations for stable top-edge lists; values below 100
+trigger a warning.}
 
-\item{nThreads}{Integer, number of threads to use for computations}
+\item{nThreads}{Integer, number of threads.}
 
-\item{verbose}{Logical, should progress be printed?}
+\item{verbose}{Logical, print progress.}
 
-\item{iterations_gap}{If output is verbose - Number of iterations between
-each status message
-(Default=1 - Displayed only if \code{verbose=TRUE})}
+\item{iterations_gap}{Progress message interval when \code{verbose=TRUE}.}
 
 \item{method}{Correlation method: \code{"spearman"} (default),
 \code{"pearson"}, or \code{"bicor"}.}
 
-\item{shrink}{Logical or numeric shrinkage intensity for the mean
-correlation matrices (see \code{\link{shrink_correlation}}).}
-
-\item{covariates_1, covariates_2}{Optional covariates for residualization
-within each condition (same number of rows as the corresponding
-expression matrix).}
+\item{covariates_1, covariates_2}{Optional covariates residualized within
+each condition before correlation.}
 }
 \value{
-A \code{data.frame} with
-the additional class attribute \code{csd_res} with the
-results of the CSD analysis.
-This frame has a row for each pair of genes and has the
-following columns: \describe{
-\item{\code{Gene1}}{Character, the name of the first gene}
-\item{\code{Gene2}}{Character, the name of the second gene}
-\item{\code{rho1}}{Mean correlation of the two genes in the first condition}
-\item{\code{rho2}}{Mean correlation of the two genes in the second condition}
-\item{\code{var1}}{The estimated variance of \code{rho1}
-determined by bootstrapping}
-\item{\code{var2}}{The estimated variance of \code{rho2}
-determined by bootstrapping}
-\item{\code{cVal}}{Numeric, the conserved score.
-A high value indicates that the co-expression of the two genes
-have the same sign in both conditions}
-\item{\code{sVal}}{Numeric, the specific score.
-A high value indicates that the co-expression of the two genes
-have a high degree of co-expression in
-one condition, but not the other.}
-\item{\code{dVal}}{Numeric, the differentiated score.
-A high value indicates that the co-expression of the two genes have
-a high degree of co-expression in
-both condition, but the sign of co-expression is different.}
-\item{\code{cP},\code{sP},\code{dP}}{Approximate two-sided normal p-values
-treating C/S/D as \eqn{|Z|} scores.}
-\item{\code{cFDR},\code{sFDR},\code{dFDR}}{Benjamini–Hochberg FDR from those
-p-values. Prefer \code{\link{csd_permutation_fdr}} when affordable.}
+A \code{data.frame} of class \code{csd_res} with one row per gene
+pair and columns:
+\describe{
+\item{Gene1, Gene2}{Gene names}
+\item{rho1, rho2}{Bootstrap mean correlations}
+\item{var1, var2}{Bootstrap variances}
+\item{cVal, sVal, dVal}{CSD ranking scores}
+\item{rhoObs1, rhoObs2}{Observed sample correlations}
+\item{zDiff, pDiff, fdrDiff}{Fisher test of equal correlation and BH FDR}
 }
 }
 \description{
-This function implements the CSD algorithm based on the
-one presented by Voigt et al. 2017, extended with optional robust
-correlation measures, confounder residualization, and correlation
-shrinkage. All pairs of genes are
-first compared within each condition by the chosen correlation
-and the correlation and its variance are
-estimated by bootstrapping.
-Finally, the results for the two conditions are
-compared and C-, S- and D-values are computed
-and returned.
+Implements the CSD ranking scores of Voigt et al. 2017 and
+adds observed correlations plus a Fisher z-test of
+\eqn{H_0: \rho_1 = \rho_2} for each gene pair.
+C/S/D values remain ranking scores. Differential-correlation calls should
+use \code{fdrDiff} together with the effect-size labels from
+\code{\link{classify_csd_pairs}}.
 }
 \details{
-The gene names in \code{x_1} and \code{x_2}
-do not need to be in the same order,
-but must be in the same namespace.
-Only genes present in both datasets will be considered for the analysis.
-Number of samples may differ between conditions.
-The parallelism gained by \code{nThreads} applies to the computations
-within a single iteration. The iterations are run is serial in order
-to reduce the memory footprint.
+Gene names must overlap. Sample sizes may differ. Only shared
+genes are analysed.
 }
 \examples{
 data("sick_expression")
 data("normal_expression")
 cor_res <- run_csd(
-    x_1 = sick_expression, x_2 = normal_expression,
-    n_it = 100, nThreads = 2L
+    x_1 = sick_expression[, 1:30], x_2 = normal_expression[, 1:30],
+    n_it = 20, nThreads = 1L, verbose = FALSE
 )
-c_max <- max(cor_res$cVal)
 }
 \references{
-Voigt A, Nowick K and Almaas E
-'A composite network of conserved and tissue specific
-gene interactions reveals possible genetic interactions in glioma'
-In: \emph{PLOS Computational Biology} 13(9): e1005739.
-(doi: \url{https://doi.org/10.1371/journal.pcbi.1005739})
+Voigt A, Nowick K and Almaas E (2017). PLOS Computational
+Biology 13(9): e1005739.
 }
